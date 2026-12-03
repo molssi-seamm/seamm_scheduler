@@ -21,8 +21,8 @@ class SshTransport:
     def __init__(self, host, *, ssh_command="ssh", ssh_options=(), timeout=None):
         self.host = host
         self.ssh_command = ssh_command
-        # e.g. TASK_SSH_OPTIONS; none by default, so the JobServer's commands
-        # are exactly as they always were.
+        # e.g. TASK_SSH_OPTIONS, which the queue sections give both the task
+        # layer and the JobServer's own commands; none by default.
         self.ssh_options = list(ssh_options)
         # Seconds before a command that hangs (a connection dead after the
         # laptop slept) is given up, as returncode 255.

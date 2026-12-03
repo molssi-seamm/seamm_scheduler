@@ -69,13 +69,17 @@ def test_ssh_options_and_timeout():
     assert rc == 255 and err.startswith("ssh: tc: timed out")
 
 
-def test_task_backend_uses_task_ssh_options_jobserver_does_not():
+def test_task_backend_and_jobserver_use_task_ssh_options():
     from seamm_scheduler import TargetSection
 
     s = TargetSection(name="x", transport="ssh", host="tc", type="local", tasks="queue")
     assert "BatchMode=yes" in s.build_task_backend().transport.ssh_options
     assert s.build_task_stager().ssh_options
     assert s.build_task_backend().transport.timeout == 300
+    # The JobServer's own commands too (2026.12.3): a hung poll held up every
+    # job's polling and kills. Copying a job's directory has no time limit.
     j = TargetSection(name="x", transport="ssh", host="tc")
-    assert j.build_backend().transport.ssh_options == []
-    assert j.build_stager().ssh_options == []
+    assert "BatchMode=yes" in j.build_backend().transport.ssh_options
+    assert j.build_backend().transport.timeout == 300
+    assert "ServerAliveInterval=15" in j.build_stager().ssh_options
+    assert j.build_stager().timeout is None
