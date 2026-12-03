@@ -498,6 +498,15 @@
 <span class="n">_TASK_COMMAND_TIMEOUT</span> <span class="o">=</span> <span class="mi">300</span>
 <span class="n">_TASK_STAGE_TIMEOUT</span> <span class="o">=</span> <span class="mi">3600</span>
 
+<span class="c1"># The JobServer's own ssh to a cluster (sbatch, squeue, sacct, scancel) uses the</span>
+<span class="c1"># same options: its poll loop is single-threaded, so one command hanging on a</span>
+<span class="c1"># dead connection would hold up every job's polling and every kill until TCP</span>
+<span class="c1"># gave up, which can take hours. A command that does not finish in this time is</span>
+<span class="c1"># given up (returncode 255) and tried again on the next cycle. Copying a job's</span>
+<span class="c1"># directory has no time limit, since a large job may take long, but gets the</span>
+<span class="c1"># options, so that a dead connection is noticed within about a minute.</span>
+<span class="n">_BATCH_COMMAND_TIMEOUT</span> <span class="o">=</span> <span class="mi">300</span>
+
 <span class="c1"># Section keys that describe JobServer- or task-layer behavior rather than a</span>
 <span class="c1"># submission directive -- not forwarded to the scheduler's directives.</span>
 <span class="n">_NON_DIRECTIVE_KEYS</span> <span class="o">=</span> <span class="p">{</span>
@@ -665,7 +674,13 @@
                 <span class="s2">"back end to build -- route jobs for it through the "</span>
                 <span class="s2">"JobServer's existing local-subprocess path instead"</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transport</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">host</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_scheduler</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">transport</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">host</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">batch_scheduler</span><span class="p">,</span>
+            <span class="n">ssh_options</span><span class="o">=</span><span class="n">TASK_SSH_OPTIONS</span><span class="p">,</span>
+            <span class="n">timeout</span><span class="o">=</span><span class="n">_BATCH_COMMAND_TIMEOUT</span><span class="p">,</span>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="TargetSection.build_stager">
@@ -680,7 +695,7 @@
                 <span class="s2">"to build -- route jobs for it through the "</span>
                 <span class="s2">"JobServer's existing local-subprocess path instead"</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stager</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transport</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">host</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stager</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transport</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">host</span><span class="p">,</span> <span class="n">ssh_options</span><span class="o">=</span><span class="n">TASK_SSH_OPTIONS</span><span class="p">)</span></div>
 
 
     <span class="c1"># ------------------------------------------------------------------</span>
