@@ -1,6 +1,18 @@
 =======
 History
 =======
+2026.12.3 -- The JobServer's ssh no longer hangs on a dead connection
+    * The JobServer's commands to a cluster over ssh (sbatch, squeue, sacct,
+      scancel) now use the task layer's ssh options (BatchMode, ConnectTimeout=30,
+      ServerAliveInterval=15, ServerAliveCountMax=4, ClearAllForwardings) and give
+      up after 300 s. Before, one command hanging on a dead connection held up the
+      JobServer's polling of every job, and every kill, until TCP gave up, which
+      could take hours. A command that is given up counts as a failed poll and is
+      tried again on the next cycle.
+    * Copying a job's directory to and from the cluster gets the same options, so
+      that a dead connection is noticed within about a minute, but no time limit.
+    * No port forwards from ``~/.ssh/config`` are set up for these commands.
+
 2026.11.20 -- Removing a finished job's remote directory
     * New on the stagers: ``missing_here()`` lists the files of a job's remote
       directory that are not the same in its local directory, and

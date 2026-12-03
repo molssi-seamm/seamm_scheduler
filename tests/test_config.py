@@ -154,6 +154,43 @@ def test_build_backend_ssh():
     assert backend.host == "molssi10"
 
 
+def test_build_backend_ssh_fails_fast():
+    """The JobServer's ssh never hangs on a dead connection: keepalive and
+    connect timeouts, no port forwards, and a time limit on each command."""
+    section = SlurmSection(name="x", transport="ssh", host="molssi10")
+    transport = section.build_backend().transport
+    options = transport.ssh_options
+    for option in (
+        "BatchMode=yes",
+        "ConnectTimeout=30",
+        "ServerAliveInterval=15",
+        "ServerAliveCountMax=4",
+        "ClearAllForwardings=yes",
+    ):
+        assert option in options
+        assert options[options.index(option) - 1] == "-o"
+    assert transport.timeout == 300
+
+
+def test_build_backend_ssh_gives_up_a_hung_command(monkeypatch):
+    """A command that outlives the time limit returns 255, as a failed ssh does,
+    so the poll is retried next cycle rather than holding up the loop."""
+    import subprocess
+
+    section = SlurmSection(name="x", transport="ssh", host="molssi10")
+    transport = section.build_backend().transport
+
+    def hang(argv, **kwargs):
+        assert kwargs["timeout"] == 300
+        assert argv[0] == "ssh" and "molssi10" in argv
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    monkeypatch.setattr(subprocess, "run", hang)
+    code, out, err = transport.run(["squeue", "-h"])
+    assert code == 255 and out == ""
+    assert "timed out after 300 s" in err
+
+
 def test_build_backend_ssh_without_host_raises():
     section = SlurmSection(name="x", transport="ssh", host=None)
     with pytest.raises(RuntimeError, match="no host"):
@@ -177,6 +214,15 @@ def test_build_stager_ssh():
     stager = section.build_stager()
     assert isinstance(stager, seamm_scheduler.RsyncStager)
     assert stager.host == "molssi10"
+
+
+def test_build_stager_ssh_notices_a_dead_connection():
+    """Copying a job's directory gets the keepalive options but no time limit."""
+    section = SlurmSection(name="x", transport="ssh", host="molssi10")
+    stager = section.build_stager()
+    assert "ServerAliveInterval=15" in stager.ssh_options
+    assert "ConnectTimeout=30" in stager.ssh_options
+    assert stager.timeout is None
 
 
 def test_build_stager_ssh_without_host_raises():

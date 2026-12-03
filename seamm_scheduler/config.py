@@ -151,6 +151,15 @@ from .stage import LocalStager, RsyncStager
 _TASK_COMMAND_TIMEOUT = 300
 _TASK_STAGE_TIMEOUT = 3600
 
+# The JobServer's own ssh to a cluster (sbatch, squeue, sacct, scancel) uses the
+# same options: its poll loop is single-threaded, so one command hanging on a
+# dead connection would hold up every job's polling and every kill until TCP
+# gave up, which can take hours. A command that does not finish in this time is
+# given up (returncode 255) and tried again on the next cycle. Copying a job's
+# directory has no time limit, since a large job may take long, but gets the
+# options, so that a dead connection is noticed within about a minute.
+_BATCH_COMMAND_TIMEOUT = 300
+
 # Section keys that describe JobServer- or task-layer behavior rather than a
 # submission directive -- not forwarded to the scheduler's directives.
 _NON_DIRECTIVE_KEYS = {
@@ -311,7 +320,13 @@ class TargetSection:
                 "back end to build -- route jobs for it through the "
                 "JobServer's existing local-subprocess path instead"
             )
-        return self._backend(self.transport, self.host, self.batch_scheduler)
+        return self._backend(
+            self.transport,
+            self.host,
+            self.batch_scheduler,
+            ssh_options=TASK_SSH_OPTIONS,
+            timeout=_BATCH_COMMAND_TIMEOUT,
+        )
 
     def build_stager(self):
         """Construct the stager for this section's evaluator jobs -- paired
@@ -323,7 +338,7 @@ class TargetSection:
                 "to build -- route jobs for it through the "
                 "JobServer's existing local-subprocess path instead"
             )
-        return self._stager(self.transport, self.host)
+        return self._stager(self.transport, self.host, ssh_options=TASK_SSH_OPTIONS)
 
     # ------------------------------------------------------------------
     # The tasks' back end
