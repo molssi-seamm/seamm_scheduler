@@ -1,6 +1,12 @@
 =======
 History
 =======
+2026.12.30 -- Copying back a job that archived its loops
+    * A remote job's files copied back while it ran could leave older copies of the
+      iteration folders that the job later packed into ``seamm_iterations.zip``, and
+      those would be shown instead of the final files. They are now removed once the
+      job there has the zip and no longer the folders. Files that are only here stay.
+
 2026.12.3 -- The JobServer's ssh no longer hangs on a dead connection
     * The JobServer's commands to a cluster over ssh (sbatch, squeue, sacct,
       scancel) now use the task layer's ssh options (BatchMode, ConnectTimeout=30,

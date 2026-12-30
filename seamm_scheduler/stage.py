@@ -23,6 +23,7 @@ list of paths relative to a base directory in one ``rsync``.
 from pathlib import Path, PurePosixPath
 import shlex
 import subprocess
+import zipfile
 from abc import ABC, abstractmethod
 
 # Shared filename (not a full path -- callers join it under a job's own
@@ -121,13 +122,24 @@ class LocalStager(JobStager):
 # stale log left beside a newer database (the job finished and folded its log in
 # after an earlier copy brought the log here) is replayed over that database when
 # it is opened: the job database then looks as it was at the earlier copy. A
-# ``loop_entry.db`` staged back while its loop ran would stay for good.
+# ``loop_entry.db`` staged back while its loop ran would stay for good, as would a
+# ``seamm_iterations.zip.partial`` staged back while a job archived its loops.
 #
 # This is done by listing the files, not with rsync's filters: an rsync filter
 # that deletes only these files and never a directory ("P */") behaves
 # differently in openrsync (macOS), which then protects the directories'
 # contents too, so nested files were not removed.
-MIRRORED_NAMES = ("*-wal", "*-shm", "*-journal", "loop_entry.db")
+MIRRORED_NAMES = (
+    "*-wal",
+    "*-shm",
+    "*-journal",
+    "loop_entry.db",
+    "seamm_iterations.zip.partial",
+)
+
+# The zip a job packs a loop's iteration folders into when it ends
+# (seamm_util.job_archive)
+ARCHIVE_NAME = "seamm_iterations.zip"
 
 
 def _mirrored(name):
@@ -146,6 +158,53 @@ def _local_mirrored(directory):
         for p in base.rglob("*")
         if p.is_file() and _mirrored(p.name)
     )
+
+
+def _archived_folders(directory):
+    """The folders under a local directory that are also in the zip beside them, as
+    ``{relative path of the zip: [folder name]}``."""
+    result = {}
+    base = Path(directory)
+    if not base.is_dir():
+        return result
+    for path in base.rglob(ARCHIVE_NAME):
+        try:
+            with zipfile.ZipFile(path) as zf:
+                names = {name.split("/", 1)[0] for name in zf.namelist()}
+        except zipfile.BadZipFile:
+            continue
+        folders = sorted(n for n in names if n and (path.parent / n).is_dir())
+        if folders:
+            result[str(path.relative_to(base))] = folders
+    return result
+
+
+def _remove_archived(zip_path, folders):
+    """Remove from ``folders``, beside the zip, the files that the zip has. Anything
+    else in them stays."""
+    parent = zip_path.parent
+    wanted = set(folders)
+    directories = {parent / name for name in folders}
+    with zipfile.ZipFile(zip_path) as zf:
+        members = [n for n in zf.namelist() if n.split("/", 1)[0] in wanted]
+    for name in members:
+        if name.startswith("/") or ".." in name.split("/"):
+            continue
+        path = parent / name
+        if name.endswith("/"):
+            directories.add(path)
+            continue
+        if path.is_file() or path.is_symlink():
+            path.unlink()
+        for above in path.parents:
+            if above == parent:
+                break
+            directories.add(above)
+    for path in sorted(directories, key=lambda p: -len(p.parts)):
+        try:
+            path.rmdir()
+        except OSError:
+            pass  # not empty, or already gone
 
 
 class RsyncStager(JobStager):
@@ -286,6 +345,41 @@ class RsyncStager(JobStager):
             for name in candidates:
                 if name not in present:
                     (Path(local_wdir) / name).unlink(missing_ok=True)
+        self._drop_archived(remote_wdir, local_wdir)
+
+    def _drop_archived(self, remote_wdir, local_wdir):
+        """Remove the copies here of iteration folders the job has since archived.
+
+        A job that archives its loops replaces their iteration folders by a zip.
+        Folders copied here while it ran stay, since copying never deletes, and
+        readers take a real file before an archived one: they would show the files as
+        they were then, perhaps half written. A folder goes only if the job there has
+        the zip and no longer has the folder, and only its files that are in the zip.
+        """
+        archived = _archived_folders(local_wdir)
+        if not archived:
+            return
+        lines = []
+        for name, folders in archived.items():
+            lines.append(name)
+            lines.extend((PurePosixPath(name).parent / f).as_posix() for f in folders)
+        there = self._ssh_output(
+            f"cd {shlex.quote(str(remote_wdir))} && "
+            'while IFS= read -r f; do [ -e "$f" ] && printf "%s\\n" "$f"; done; '
+            "true",
+            input_text="\n".join(lines) + "\n",
+        )
+        present = {line.strip() for line in there.splitlines()}
+        for name, folders in archived.items():
+            if name not in present:
+                continue
+            gone = [
+                f
+                for f in folders
+                if (PurePosixPath(name).parent / f).as_posix() not in present
+            ]
+            if gone:
+                _remove_archived(Path(local_wdir) / name, gone)
 
     def push(self, local_base, remote_base, paths, *, delete=False):
         """One ``rsync --files-from`` for many paths: a bundle's task
