@@ -24,17 +24,17 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="../../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  
+  <link href="../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8f2a1f02" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  
+  <script defer src="../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
     <script src="../../_static/documentation_options.js?v=5929fcd5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
@@ -68,7 +68,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../../search.html"
@@ -83,7 +84,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -166,10 +167,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -196,10 +197,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -370,6 +371,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span><span class="p">,</span> <span class="n">PurePosixPath</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">zipfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
 
 <span class="c1"># Shared filename (not a full path -- callers join it under a job's own</span>
@@ -504,13 +506,24 @@
 <span class="c1"># stale log left beside a newer database (the job finished and folded its log in</span>
 <span class="c1"># after an earlier copy brought the log here) is replayed over that database when</span>
 <span class="c1"># it is opened: the job database then looks as it was at the earlier copy. A</span>
-<span class="c1"># ``loop_entry.db`` staged back while its loop ran would stay for good.</span>
+<span class="c1"># ``loop_entry.db`` staged back while its loop ran would stay for good, as would a</span>
+<span class="c1"># ``seamm_iterations.zip.partial`` staged back while a job archived its loops.</span>
 <span class="c1">#</span>
 <span class="c1"># This is done by listing the files, not with rsync's filters: an rsync filter</span>
 <span class="c1"># that deletes only these files and never a directory ("P */") behaves</span>
 <span class="c1"># differently in openrsync (macOS), which then protects the directories'</span>
 <span class="c1"># contents too, so nested files were not removed.</span>
-<span class="n">MIRRORED_NAMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"*-wal"</span><span class="p">,</span> <span class="s2">"*-shm"</span><span class="p">,</span> <span class="s2">"*-journal"</span><span class="p">,</span> <span class="s2">"loop_entry.db"</span><span class="p">)</span>
+<span class="n">MIRRORED_NAMES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"*-wal"</span><span class="p">,</span>
+    <span class="s2">"*-shm"</span><span class="p">,</span>
+    <span class="s2">"*-journal"</span><span class="p">,</span>
+    <span class="s2">"loop_entry.db"</span><span class="p">,</span>
+    <span class="s2">"seamm_iterations.zip.partial"</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># The zip a job packs a loop's iteration folders into when it ends</span>
+<span class="c1"># (seamm_util.job_archive)</span>
+<span class="n">ARCHIVE_NAME</span> <span class="o">=</span> <span class="s2">"seamm_iterations.zip"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_mirrored</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
@@ -529,6 +542,53 @@
         <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">base</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="n">_mirrored</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
     <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_archived_folders</span><span class="p">(</span><span class="n">directory</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The folders under a local directory that are also in the zip beside them, as</span>
+<span class="sd">    ``{relative path of the zip: [folder name]}``."""</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">base</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">base</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="n">ARCHIVE_NAME</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">zf</span><span class="p">:</span>
+                <span class="n">names</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">zf</span><span class="o">.</span><span class="n">namelist</span><span class="p">()}</span>
+        <span class="k">except</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">BadZipFile</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">folders</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">and</span> <span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">folders</span><span class="p">:</span>
+            <span class="n">result</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">base</span><span class="p">))]</span> <span class="o">=</span> <span class="n">folders</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_remove_archived</span><span class="p">(</span><span class="n">zip_path</span><span class="p">,</span> <span class="n">folders</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Remove from ``folders``, beside the zip, the files that the zip has. Anything</span>
+<span class="sd">    else in them stays."""</span>
+    <span class="n">parent</span> <span class="o">=</span> <span class="n">zip_path</span><span class="o">.</span><span class="n">parent</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">folders</span><span class="p">)</span>
+    <span class="n">directories</span> <span class="o">=</span> <span class="p">{</span><span class="n">parent</span> <span class="o">/</span> <span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">folders</span><span class="p">}</span>
+    <span class="k">with</span> <span class="n">zipfile</span><span class="o">.</span><span class="n">ZipFile</span><span class="p">(</span><span class="n">zip_path</span><span class="p">)</span> <span class="k">as</span> <span class="n">zf</span><span class="p">:</span>
+        <span class="n">members</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">zf</span><span class="o">.</span><span class="n">namelist</span><span class="p">()</span> <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">members</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">".."</span> <span class="ow">in</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">parent</span> <span class="o">/</span> <span class="n">name</span>
+        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"/"</span><span class="p">):</span>
+            <span class="n">directories</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">():</span>
+            <span class="n">path</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">above</span> <span class="ow">in</span> <span class="n">path</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">above</span> <span class="o">==</span> <span class="n">parent</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">directories</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">above</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">directories</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">parts</span><span class="p">)):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">path</span><span class="o">.</span><span class="n">rmdir</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+            <span class="k">pass</span>  <span class="c1"># not empty, or already gone</span>
 
 
 <div class="viewcode-block" id="RsyncStager">
@@ -684,8 +744,43 @@
             <span class="n">present</span> <span class="o">=</span> <span class="p">{</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">there</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()}</span>
             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">present</span><span class="p">:</span>
-                    <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">local_wdir</span><span class="p">)</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+                    <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">local_wdir</span><span class="p">)</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_drop_archived</span><span class="p">(</span><span class="n">remote_wdir</span><span class="p">,</span> <span class="n">local_wdir</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_drop_archived</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">remote_wdir</span><span class="p">,</span> <span class="n">local_wdir</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Remove the copies here of iteration folders the job has since archived.</span>
+
+<span class="sd">        A job that archives its loops replaces their iteration folders by a zip.</span>
+<span class="sd">        Folders copied here while it ran stay, since copying never deletes, and</span>
+<span class="sd">        readers take a real file before an archived one: they would show the files as</span>
+<span class="sd">        they were then, perhaps half written. A folder goes only if the job there has</span>
+<span class="sd">        the zip and no longer has the folder, and only its files that are in the zip.</span>
+<span class="sd">        """</span>
+        <span class="n">archived</span> <span class="o">=</span> <span class="n">_archived_folders</span><span class="p">(</span><span class="n">local_wdir</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">archived</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">folders</span> <span class="ow">in</span> <span class="n">archived</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">((</span><span class="n">PurePosixPath</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">folders</span><span class="p">)</span>
+        <span class="n">there</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ssh_output</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"cd </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">remote_wdir</span><span class="p">))</span><span class="si">}</span><span class="s2"> &amp;&amp; "</span>
+            <span class="s1">'while IFS= read -r f; do [ -e "$f" ] &amp;&amp; printf "</span><span class="si">%s</span><span class="se">\\</span><span class="s1">n" "$f"; done; '</span>
+            <span class="s2">"true"</span><span class="p">,</span>
+            <span class="n">input_text</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">present</span> <span class="o">=</span> <span class="p">{</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">there</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()}</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">folders</span> <span class="ow">in</span> <span class="n">archived</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">present</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">gone</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">f</span>
+                <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">folders</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">PurePosixPath</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">present</span>
+            <span class="p">]</span>
+            <span class="k">if</span> <span class="n">gone</span><span class="p">:</span>
+                <span class="n">_remove_archived</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">local_wdir</span><span class="p">)</span> <span class="o">/</span> <span class="n">name</span><span class="p">,</span> <span class="n">gone</span><span class="p">)</span>
 
 <div class="viewcode-block" id="RsyncStager.push">
 <a class="viewcode-back" href="../../api/seamm_scheduler.html#seamm_scheduler.stage.RsyncStager.push">[docs]</a>
@@ -815,9 +910,9 @@
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  
+  <script defer src="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -850,7 +945,7 @@
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>
